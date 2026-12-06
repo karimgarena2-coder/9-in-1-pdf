@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>9-in-1 PDF Grid Merger & Printer</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0284c7',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts (Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- pdf.js & jsPDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- SortableJS for drag-and-drop -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .a4-preview-page {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+            aspect-ratio: 1 / 1.4142;
+            transition: all 0.2s ease;
+        }
+        .a4-preview-page.landscape {
+            aspect-ratio: 1.4142 / 1;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Header Navigation (Title Top, Buttons Below) -->
+    <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-40 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-col gap-2.5">
+            <!-- Top Row: Main Title -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white font-bold text-base shadow-lg shadow-sky-500/20 shrink-0">
+                    <i class="fa-solid fa-table-cells"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-none tracking-tight">9-in-1 PDF Merger Studio</h1>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Combine multiple images & pages into custom PDF grids</p>
+                </div>
+            </div>
+
+            <!-- Bottom Row: Action Buttons -->
+            <div class="flex items-center justify-between sm:justify-start gap-2 pt-1 border-t border-slate-800/80">
+                <button id="clearAllBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-trash-can text-xs"></i>
+                    <span>Clear All</span>
+                </button>
+                <div class="flex items-center gap-2">
+                    <button id="printPdfBtn" disabled class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed shadow-md shadow-emerald-600/20 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-print text-xs"></i>
+                        <span>Print PDF</span>
+                    </button>
+                    <button id="generatePdfBtn" disabled class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 text-white hover:bg-sky-500 disabled:opacity-40 disabled:cursor-not-allowed shadow-md shadow-sky-600/20 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-arrow-down text-xs"></i>
+                        <span>Download PDF</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+
+        <!-- Left Column: Controls & Page List (5 Cols) -->
+        <div class="lg:col-span-5 flex flex-col gap-4 sm:gap-6">
+
+            <!-- Dropzone -->
+            <div id="dropzone" class="border-2 border-dashed border-sky-500/40 hover:border-sky-400 bg-slate-900/60 hover:bg-slate-900/90 rounded-2xl p-4 sm:p-6 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[130px] sm:min-h-[150px] group">
+                <input type="file" id="fileInput" multiple accept="image/*,.pdf,application/pdf" class="hidden">
+                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-sky-500/10 group-hover:scale-110 text-sky-400 flex items-center justify-center mb-2 transition">
+                    <i class="fa-solid fa-cloud-arrow-up text-lg sm:text-xl"></i>
+                </div>
+                <h3 class="font-semibold text-slate-200 text-xs sm:text-sm mb-0.5">Click to Upload or Drag Multiple Files</h3>
+                <p class="text-[11px] text-slate-400 max-w-xs">Supports selecting multiple images/PDF files at once.</p>
+            </div>
+
+            <!-- Settings Panel -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 backdrop-blur">
+                <h3 class="font-bold text-xs uppercase tracking-wider text-slate-400 mb-3 sm:mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-sky-400"></i>
+                    <span>Layout Settings</span>
+                </h3>
+
+                <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                    <!-- Grid Mode -->
+                    <div class="col-span-2 sm:col-span-1">
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Grid Layout</label>
+                        <select id="gridModeSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+                            <option value="9" selected>9 Pages (3x3 Grid)</option>
+                            <option value="4">4 Pages (2x2 Grid)</option>
+                            <option value="2">2 Pages (1x2 Grid)</option>
+                            <option value="6">6 Pages (2x3 Grid)</option>
+                            <option value="1">1 Page (Full Page)</option>
+                        </select>
+                    </div>
+
+                    <!-- Page Orientation -->
+                    <div class="col-span-2 sm:col-span-1">
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Page Orientation</label>
+                        <select id="orientationSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+                            <option value="portrait" selected>Portrait (Vertical)</option>
+                            <option value="landscape">Landscape (Horizontal)</option>
+                        </select>
+                    </div>
+
+                    <!-- Border Checkbox -->
+                    <div class="flex items-center gap-2 pt-1">
+                        <input type="checkbox" id="borderToggle" checked class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 bg-slate-950 border-slate-700 cursor-pointer">
+                        <label for="borderToggle" class="text-xs text-slate-300 font-medium cursor-pointer select-none">Draw Cell Borders</label>
+                    </div>
+
+                    <!-- Page Numbers Checkbox -->
+                    <div class="flex items-center gap-2 pt-1">
+                        <input type="checkbox" id="pageNumberToggle" checked class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 bg-slate-950 border-slate-700 cursor-pointer">
+                        <label for="pageNumberToggle" class="text-xs text-slate-300 font-medium cursor-pointer select-none">Include Page Numbers</label>
+                    </div>
+
+                    <!-- Zero Outer Margin Checkbox -->
+                    <div class="col-span-2 flex items-center gap-2 pt-2 border-t border-slate-800">
+                        <input type="checkbox" id="zeroMarginToggle" class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 bg-slate-950 border-slate-700 cursor-pointer">
+                        <label for="zeroMarginToggle" class="text-xs text-slate-200 font-semibold cursor-pointer select-none">
+                            Zero Margin & Gaps (Edge-to-Edge Grid)
+                        </label>
+                    </div>
+
+                    <!-- Keep Original Image Aspect Ratio Checkbox -->
+                    <div class="col-span-2 flex items-center gap-2 pt-2 border-t border-slate-800">
+                        <input type="checkbox" id="keepOriginalAspectToggle" class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500 bg-slate-950 border-slate-700 cursor-pointer">
+                        <label for="keepOriginalAspectToggle" class="text-xs text-sky-400 font-semibold cursor-pointer select-none">
+                            Keep Original Image Size Ratio (Do not stretch)
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Uploaded Thumbnails Manager -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 sm:p-5 flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-bold text-xs uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                        <i class="fa-solid fa-layer-group text-sky-400"></i>
+                        <span>Uploaded Items (<span id="pageCount">0</span>)</span>
+                    </h3>
+                    <span class="text-[10px] text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">Drag to reorder</span>
+                </div>
+
+                <!-- Scrollable Thumbnails Box -->
+                <div id="thumbnailContainer" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-[280px] sm:max-h-[320px] overflow-y-auto p-1 border border-slate-800 rounded-xl bg-slate-950 min-h-[110px]">
+                    <div id="emptyState" class="col-span-full py-8 text-center text-slate-500 flex flex-col items-center justify-center">
+                        <i class="fa-regular fa-images text-2xl mb-2 opacity-40"></i>
+                        <p class="text-xs">No pages added yet</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Right Column: PDF Preview Canvas (7 Cols) -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
+
+            <div class="flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-2xl p-3 sm:p-4">
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <span class="font-semibold text-xs sm:text-sm text-slate-200">Live Preview</span>
+                    <span id="outputPdfStats" class="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 font-medium border border-sky-500/20">
+                        0 PDF Pages
+                    </span>
+                </div>
+
+                <!-- PDF Page Navigator -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button id="prevPdfPageBtn" disabled class="p-1 sm:p-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed text-xs transition">
+                        <i class="fa-solid fa-chevron-left px-1"></i>
+                    </button>
+                    <span class="text-xs text-slate-300 font-mono">
+                        <span id="currentPdfPageNum">1</span> / <span id="totalPdfPagesNum">1</span>
+                    </span>
+                    <button id="nextPdfPageBtn" disabled class="p-1 sm:p-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed text-xs transition">
+                        <i class="fa-solid fa-chevron-right px-1"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Preview Sheet Canvas Board -->
+            <div class="flex-1 bg-slate-950 border border-slate-800 rounded-2xl p-3 sm:p-6 flex items-center justify-center min-h-[420px] sm:min-h-[500px] overflow-auto relative">
+                
+                <!-- Loading Overlay -->
+                <div id="processingLoader" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-30 hidden flex flex-col items-center justify-center gap-3 text-sky-400">
+                    <i class="fa-solid fa-circle-notch fa-spin text-4xl"></i>
+                    <p id="loaderText" class="text-xs sm:text-sm font-medium text-slate-200">Processing files...</p>
+                </div>
+
+                <!-- Preview Sheet -->
+                <div id="previewPageSheet" class="a4-preview-page bg-white w-full max-w-[480px] p-4 text-slate-900 rounded-sm relative flex flex-col justify-between overflow-hidden">
+                    
+                    <!-- Grid Box -->
+                    <div id="gridPreviewBox" class="w-full h-full grid grid-cols-3 grid-rows-3 gap-2 overflow-hidden">
+                        <!-- Dynamic Slots -->
+                    </div>
+
+                    <!-- Footer Page Number -->
+                    <div id="previewFooterNum" class="text-center text-[10px] text-slate-500 font-sans mt-2 pt-1 border-t border-slate-200 flex-none">
+                        Page 1 of 1
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- App Logic Script -->
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        let pageList = [];
+        let currentPreviewPageIndex = 0;
+        let itemsPerPage = 9;
+
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('fileInput');
+        const thumbnailContainer = document.getElementById('thumbnailContainer');
+        const emptyState = document.getElementById('emptyState');
+        const pageCountEl = document.getElementById('pageCount');
+        const gridModeSelect = document.getElementById('gridModeSelect');
+        const orientationSelect = document.getElementById('orientationSelect');
+        const borderToggle = document.getElementById('borderToggle');
+        const pageNumberToggle = document.getElementById('pageNumberToggle');
+        const zeroMarginToggle = document.getElementById('zeroMarginToggle');
+        const keepOriginalAspectToggle = document.getElementById('keepOriginalAspectToggle');
+        const gridPreviewBox = document.getElementById('gridPreviewBox');
+        const previewPageSheet = document.getElementById('previewPageSheet');
+        const previewFooterNum = document.getElementById('previewFooterNum');
+        const outputPdfStats = document.getElementById('outputPdfStats');
+        const currentPdfPageNumEl = document.getElementById('currentPdfPageNum');
+        const totalPdfPagesNumEl = document.getElementById('totalPdfPagesNum');
+        const prevPdfPageBtn = document.getElementById('prevPdfPageBtn');
+        const nextPdfPageBtn = document.getElementById('nextPdfPageBtn');
+        const generatePdfBtn = document.getElementById('generatePdfBtn');
+        const printPdfBtn = document.getElementById('printPdfBtn');
+        const clearAllBtn = document.getElementById('clearAllBtn');
+        const processingLoader = document.getElementById('processingLoader');
+        const loaderText = document.getElementById('loaderText');
+
+        // Drag & Drop Sortable Initialization
+        new Sortable(thumbnailContainer, {
+            animation: 150,
+            ghostClass: 'opacity-40',
+            onEnd: function () {
+                const newOrder = [];
+                const cards = thumbnailContainer.querySelectorAll('.thumb-card');
+                cards.forEach(card => {
+                    const id = card.dataset.id;
+                    const item = pageList.find(p => p.id === id);
+                    if (item) newOrder.push(item);
+                });
+                pageList = newOrder;
+                renderPreview();
+            }
+        });
+
+        // Event Listeners for File Selection
+        dropzone.addEventListener('click', () => fileInput.click());
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-sky-400', 'bg-slate-900');
+        });
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('border-sky-400', 'bg-slate-900');
+        });
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-sky-400', 'bg-slate-900');
+            if (e.dataTransfer.files.length) {
+                handleFiles(e.dataTransfer.files);
+            }
+        });
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) {
+                handleFiles(Array.from(e.target.files));
+                fileInput.value = '';
+            }
+        });
+
+        // Event Listeners for Controls
+        gridModeSelect.addEventListener('change', (e) => {
+            itemsPerPage = parseInt(e.target.value);
+            currentPreviewPageIndex = 0;
+            renderPreview();
+        });
+
+        orientationSelect.addEventListener('change', (e) => {
+            if (e.target.value === 'landscape') {
+                previewPageSheet.classList.add('landscape');
+            } else {
+                previewPageSheet.classList.remove('landscape');
+            }
+            renderPreview();
+        });
+
+        borderToggle.addEventListener('change', renderPreview);
+        pageNumberToggle.addEventListener('change', renderPreview);
+        zeroMarginToggle.addEventListener('change', renderPreview);
+        keepOriginalAspectToggle.addEventListener('change', renderPreview);
+
+        prevPdfPageBtn.addEventListener('click', () => {
+            if (currentPreviewPageIndex > 0) {
+                currentPreviewPageIndex--;
+                renderPreview();
+            }
+        });
+
+        nextPdfPageBtn.addEventListener('click', () => {
+            const totalPdfPages = Math.ceil(pageList.length / itemsPerPage) || 1;
+            if (currentPreviewPageIndex < totalPdfPages - 1) {
+                currentPreviewPageIndex++;
+                renderPreview();
+            }
+        });
+
+        clearAllBtn.addEventListener('click', () => {
+            if (pageList.length === 0) return;
+            if (confirm('Are you sure you want to clear all uploaded pages?')) {
+                pageList = [];
+                currentPreviewPageIndex = 0;
+                updateThumbnailsUI();
+                renderPreview();
+            }
+        });
+
+        // Batch File Processor for Multiple File Selection
+        async function handleFiles(files) {
+            showLoader(`Processing ${files.length} uploaded item(s)...`);
+            setTimeout(async () => {
+                try {
+                    for (let i = 0; i < files.length; i++) {
+                        const file = files[i];
+                        if (file.type.startsWith('image/')) {
+                            const dataUrl = await readFileAsDataURL(file);
+                            pageList.push({
+                                id: 'p_' + Math.random().toString(36).substr(2, 9),
+                                dataUrl: dataUrl,
+                                originalName: file.name,
+                                rotation: 0
+                            });
+                        } else if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+                            await processPdfFile(file);
+                        }
+                    }
+                } catch (err) {
+                    alert('Error processing files: ' + err.message);
+                } finally {
+                    hideLoader();
+                    updateThumbnailsUI();
+                    renderPreview();
+                }
+            }, 50);
+        }
+
+        function readFileAsDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target.result);
+                reader.onerror = err => reject(err);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function processPdfFile(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            
+            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const viewport = page.getViewport({ scale: 1.5 });
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+
+                await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+
+                pageList.push({
+                    id: 'p_' + Math.random().toString(36).substr(2, 9),
+                    dataUrl: dataUrl,
+                    originalName: `${file.name} (Pg ${pageNum})`,
+                    rotation: 0
+                });
+            }
+        }
+
+        // Render Thumbnails
+        function updateThumbnailsUI() {
+            pageCountEl.textContent = pageList.length;
+            const hasItems = pageList.length > 0;
+            generatePdfBtn.disabled = !hasItems;
+            printPdfBtn.disabled = !hasItems;
+
+            if (pageList.length === 0) {
+                thumbnailContainer.innerHTML = '';
+                thumbnailContainer.appendChild(emptyState);
+                return;
+            }
+
+            emptyState.remove();
+            thumbnailContainer.innerHTML = '';
+
+            pageList.forEach((page, index) => {
+                const card = document.createElement('div');
+                card.className = 'thumb-card relative group bg-slate-900 border border-slate-800 rounded-lg overflow-hidden p-1 flex flex-col items-center select-none cursor-grab active:cursor-grabbing';
+                card.dataset.id = page.id;
+
+                card.innerHTML = `
+                    <div class="relative w-full aspect-[3/4] bg-slate-950 rounded overflow-hidden flex items-center justify-center">
+                        <img src="${page.dataUrl}" style="transform: rotate(${page.rotation}deg);" class="object-contain w-full h-full transition-transform duration-200">
+                        <span class="absolute top-1 left-1 bg-slate-950/80 backdrop-blur text-white text-[10px] font-bold px-1.5 py-0.5 rounded border border-slate-800">
+                            ${index + 1}
+                        </span>
+                        <div class="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1">
+                            <button onclick="rotatePage('${page.id}')" title="Rotate" class="p-1 bg-slate-800 text-sky-400 hover:text-white rounded">
+                                <i class="fa-solid fa-rotate-right text-xs"></i>
+                            </button>
+                            <button onclick="deletePage('${page.id}')" title="Delete" class="p-1 bg-slate-800 text-rose-400 hover:text-white rounded">
+                                <i class="fa-solid fa-trash text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                thumbnailContainer.appendChild(card);
+            });
+        }
+
+        window.rotatePage = function(id) {
+            const page = pageList.find(p => p.id === id);
+            if (page) {
+                page.rotation = (page.rotation + 90) % 360;
+                updateThumbnailsUI();
+                renderPreview();
+            }
+        };
+
+        window.deletePage = function(id) {
+            pageList = pageList.filter(p => p.id !== id);
+            const totalPdfPages = Math.ceil(pageList.length / itemsPerPage) || 1;
+            if (currentPreviewPageIndex >= totalPdfPages) {
+                currentPreviewPageIndex = Math.max(0, totalPdfPages - 1);
+            }
+            updateThumbnailsUI();
+            renderPreview();
+        };
+
+        // Render Live Grid Preview Sheet
+        function renderPreview() {
+            const totalPdfPages = Math.ceil(pageList.length / itemsPerPage) || 1;
+            outputPdfStats.textContent = `${totalPdfPages} PDF Page${totalPdfPages > 1 ? 's' : ''}`;
+
+            if (currentPreviewPageIndex >= totalPdfPages) {
+                currentPreviewPageIndex = totalPdfPages - 1;
+            }
+            if (currentPreviewPageIndex < 0) currentPreviewPageIndex = 0;
+
+            currentPdfPageNumEl.textContent = totalPdfPages > 0 ? currentPreviewPageIndex + 1 : 1;
+            totalPdfPagesNumEl.textContent = totalPdfPages;
+
+            prevPdfPageBtn.disabled = currentPreviewPageIndex === 0;
+            nextPdfPageBtn.disabled = currentPreviewPageIndex >= totalPdfPages - 1;
+
+            const isZeroMargin = zeroMarginToggle.checked;
+            const keepAspect = keepOriginalAspectToggle.checked;
+            
+            if (isZeroMargin) {
+                previewPageSheet.className = previewPageSheet.className.replace(/p-\d+/, 'p-0');
+                gridPreviewBox.className = 'w-full h-full grid gap-0 overflow-hidden';
+            } else {
+                previewPageSheet.className = previewPageSheet.className.replace(/p-\d+/, 'p-4');
+                gridPreviewBox.className = 'w-full h-full grid gap-2 overflow-hidden';
+            }
+
+            if (orientationSelect.value === 'landscape') {
+                previewPageSheet.classList.add('landscape');
+            } else {
+                previewPageSheet.classList.remove('landscape');
+            }
+
+            if (itemsPerPage === 9) {
+                gridPreviewBox.classList.add('grid-cols-3', 'grid-rows-3');
+            } else if (itemsPerPage === 4) {
+                gridPreviewBox.classList.add('grid-cols-2', 'grid-rows-2');
+            } else if (itemsPerPage === 2) {
+                gridPreviewBox.classList.add('grid-cols-1', 'grid-rows-2');
+            } else if (itemsPerPage === 6) {
+                gridPreviewBox.classList.add('grid-cols-2', 'grid-rows-3');
+            } else {
+                gridPreviewBox.classList.add('grid-cols-1', 'grid-rows-1');
+            }
+
+            gridPreviewBox.innerHTML = '';
+
+            if (pageNumberToggle.checked && !isZeroMargin) {
+                previewFooterNum.classList.remove('hidden');
+                previewFooterNum.textContent = `Page ${currentPreviewPageIndex + 1} of ${totalPdfPages}`;
+            } else {
+                previewFooterNum.classList.add('hidden');
+            }
+
+            const startIndex = currentPreviewPageIndex * itemsPerPage;
+            const currentSheetItems = pageList.slice(startIndex, startIndex + itemsPerPage);
+
+            for (let i = 0; i < currentSheetItems.length; i++) {
+                const item = currentSheetItems[i];
+                const slot = document.createElement('div');
+                const showBorder = borderToggle.checked;
+                
+                slot.className = `w-full h-full flex items-center justify-center overflow-hidden relative ${
+                    showBorder ? 'border border-slate-400 bg-white' : ''
+                }`;
+
+                const fitClass = keepAspect ? 'object-contain max-w-full max-h-full' : 'w-full h-full object-fill';
+
+                slot.innerHTML = `
+                    <img src="${item.dataUrl}" style="transform: rotate(${item.rotation}deg);" class="${fitClass}">
+                `;
+                gridPreviewBox.appendChild(slot);
+            }
+        }
+
+        // Core Function to Generate PDF Document
+        async function createPdfDoc() {
+            const { jsPDF } = window.jspdf;
+            const orientation = orientationSelect.value;
+            const doc = new jsPDF({
+                orientation: orientation,
+                unit: 'mm',
+                format: 'a4'
+            });
+
+            const pdfWidth = doc.internal.pageSize.getWidth();
+            const pdfHeight = doc.internal.pageSize.getHeight();
+            const totalPdfPages = Math.ceil(pageList.length / itemsPerPage);
+
+            let cols = 3, rows = 3;
+            if (itemsPerPage === 4) { cols = 2; rows = 2; }
+            else if (itemsPerPage === 2) { cols = 1; rows = 2; }
+            else if (itemsPerPage === 6) { cols = 2; rows = 3; }
+            else if (itemsPerPage === 1) { cols = 1; rows = 1; }
+
+            const isZeroMargin = zeroMarginToggle.checked;
+            const keepAspect = keepOriginalAspectToggle.checked;
+
+            const margin = isZeroMargin ? 0 : 8;
+            const gap = isZeroMargin ? 0 : 4;
+            const bottomFooterSpace = (pageNumberToggle.checked && !isZeroMargin) ? 8 : 0;
+
+            const availableWidth = pdfWidth - (margin * 2) - ((cols - 1) * gap);
+            const availableHeight = pdfHeight - (margin * 2) - bottomFooterSpace - ((rows - 1) * gap);
+
+            const cellWidth = availableWidth / cols;
+            const cellHeight = availableHeight / rows;
+
+            for (let pIndex = 0; pIndex < totalPdfPages; pIndex++) {
+                if (pIndex > 0) doc.addPage();
+
+                const pageItems = pageList.slice(pIndex * itemsPerPage, (pIndex + 1) * itemsPerPage);
+
+                for (let i = 0; i < pageItems.length; i++) {
+                    const item = pageItems[i];
+                    const r = Math.floor(i / cols);
+                    const c = i % cols;
+
+                    const x = margin + c * (cellWidth + gap);
+                    const y = margin + r * (cellHeight + gap);
+
+                    if (borderToggle.checked) {
+                        doc.setDrawColor(180, 180, 180);
+                        doc.setLineWidth(0.2);
+                        doc.rect(x, y, cellWidth, cellHeight);
+                    }
+
+                    const img = new Image();
+                    img.src = item.dataUrl;
+                    await img.decode();
+
+                    const isRotatedLandscape = (item.rotation % 180 !== 0);
+                    const origW = isRotatedLandscape ? img.height : img.width;
+                    const origH = isRotatedLandscape ? img.width : img.height;
+
+                    let renderW, renderH, posX, posY;
+
+                    if (keepAspect) {
+                        // Maintain Original Aspect Ratio (Contain mode)
+                        const cellPad = isZeroMargin ? 0 : 1;
+                        const maxW = cellWidth - (cellPad * 2);
+                        const maxH = cellHeight - (cellPad * 2);
+                        
+                        const ratio = Math.min(maxW / origW, maxH / origH);
+                        renderW = origW * ratio;
+                        renderH = origH * ratio;
+
+                        posX = x + (cellWidth - renderW) / 2;
+                        posY = y + (cellHeight - renderH) / 2;
+                    } else {
+                        // Fit to Cell (Stretch/Fill mode)
+                        const cellPad = isZeroMargin ? 0 : 0.5;
+                        renderW = Math.max(0.1, cellWidth - (cellPad * 2));
+                        renderH = Math.max(0.1, cellHeight - (cellPad * 2));
+                        posX = x + cellPad;
+                        posY = y + cellPad;
+                    }
+
+                    if (item.rotation === 0) {
+                        doc.addImage(item.dataUrl, 'JPEG', posX, posY, renderW, renderH);
+                    } else {
+                        const rotCanvas = document.createElement('canvas');
+                        const ctx = rotCanvas.getContext('2d');
+                        if (isRotatedLandscape) {
+                            rotCanvas.width = img.height;
+                            rotCanvas.height = img.width;
+                        } else {
+                            rotCanvas.width = img.width;
+                            rotCanvas.height = img.height;
+                        }
+                        ctx.translate(rotCanvas.width / 2, rotCanvas.height / 2);
+                        ctx.rotate((item.rotation * Math.PI) / 180);
+                        ctx.drawImage(img, -img.width / 2, -img.height / 2);
+
+                        doc.addImage(rotCanvas.toDataURL('image/jpeg', 0.9), 'JPEG', posX, posY, renderW, renderH);
+                    }
+                }
+
+                if (pageNumberToggle.checked && !isZeroMargin) {
+                    doc.setFontSize(9);
+                    doc.setTextColor(120, 120, 120);
+                    doc.text(`Page ${pIndex + 1} of ${totalPdfPages}`, pdfWidth / 2, pdfHeight - 4, { align: 'center' });
+                }
+            }
+
+            return doc;
+        }
+
+        // Download PDF Event
+        generatePdfBtn.addEventListener('click', async () => {
+            if (pageList.length === 0) return;
+            showLoader("Building PDF document...");
+            setTimeout(async () => {
+                try {
+                    const doc = await createPdfDoc();
+                    doc.save(`9-in-1-Merged-Document.pdf`);
+                } catch (err) {
+                    alert('Error creating PDF: ' + err.message);
+                } finally {
+                    hideLoader();
+                }
+            }, 100);
+        });
+
+        // Direct Print PDF Event
+        printPdfBtn.addEventListener('click', async () => {
+            if (pageList.length === 0) return;
+            showLoader("Preparing PDF for printing...");
+            setTimeout(async () => {
+                try {
+                    const doc = await createPdfDoc();
+                    const blob = doc.output('blob');
+                    const blobUrl = URL.createObjectURL(blob);
+
+                    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+                    if (isMobile) {
+                        const printWin = window.open(blobUrl, '_blank');
+                        if (!printWin) {
+                            alert("Please allow popups to open the print dialog.");
+                        }
+                    } else {
+                        let printIframe = document.getElementById('appPrintIframe');
+                        if (!printIframe) {
+                            printIframe = document.createElement('iframe');
+                            printIframe.id = 'appPrintIframe';
+                            printIframe.style.position = 'fixed';
+                            printIframe.style.right = '0';
+                            printIframe.style.bottom = '0';
+                            printIframe.style.width = '0';
+                            printIframe.style.height = '0';
+                            printIframe.style.border = '0';
+                            document.body.appendChild(printIframe);
+                        }
+
+                        printIframe.src = blobUrl;
+                        printIframe.onload = function() {
+                            setTimeout(() => {
+                                printIframe.contentWindow.focus();
+                                printIframe.contentWindow.print();
+                            }, 250);
+                        };
+                    }
+                } catch (err) {
+                    alert('Error initiating print: ' + err.message);
+                } finally {
+                    hideLoader();
+                }
+            }, 100);
+        });
+
+        function showLoader(msg) {
+            loaderText.textContent = msg;
+            processingLoader.classList.remove('hidden');
+        }
+
+        function hideLoader() {
+            processingLoader.classList.add('hidden');
+        }
+
+        // Initial setup
+        renderPreview();
+    </script>
+</body>
+</html>
